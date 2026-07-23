@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+#
+# 0-world_wide_web
+#
+# Usage:
+#   ./0-world_wide_web <domain> [subdomain]
+#
+# Displays DNS record info for one or more subdomains of <domain>.
+# If [subdomain] is omitted, checks www, lb-01, web-01, web-02 in that order.
+
+domain="$1"
+subdomain="$2"
+
+# Prints info for a single subdomain of the given domain.
+audit_subdomain() {
+    local sub="$1"
+    local dom="$2"
+    local record
+
+    record=$(dig "${sub}.${dom}" | awk '
+        /^;; ANSWER SECTION:/ { found=1; next }
+        found && $4 ~ /^(A|AAAA|CNAME|MX|TXT)$/ {
+            print $4, $5
+            exit
+        }
+    ')
+
+    local rtype dest
+    rtype=$(echo "$record" | awk '{print $1}')
+    dest=$(echo "$record" | awk '{print $2}')
+
+    echo "The subdomain ${sub} is a ${rtype} record and points to ${dest}"
+}
+
+if [ -n "$subdomain" ]; then
+    audit_subdomain "$subdomain" "$domain"
+else
+    for sub in www lb-01 web-01 web-02; do
+        audit_subdomain "$sub" "$domain"
+    done
+fi
